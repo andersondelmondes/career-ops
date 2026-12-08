@@ -1067,3 +1067,28 @@ func TestParseApplicationsReadsOnlyTheReportHeaderForURLs(t *testing.T) {
 		t.Errorf("a URL past the header must not be used, got %q", got)
 	}
 }
+
+func TestNormalizeStatusNegatedEvaluadoIsNotEvaluated(t *testing.T) {
+	if got := NormalizeStatus("Evaluado"); got != "evaluated" {
+		t.Fatalf("Evaluado = %q, want evaluated", got)
+	}
+	if got := NormalizeStatus("No evaluado"); got == "evaluated" {
+		t.Fatalf("No evaluado normalized to evaluated")
+	}
+}
+
+func TestNormalizeStatusDatedSpanishAliases(t *testing.T) {
+	cases := map[string]string{
+		"Contestada - 2026-05-01": "responded",
+		"Respondida - 2026-05-01": "responded",
+		"Evaluado - 2026-05-01":   "evaluated",
+	}
+	for in, want := range cases {
+		if got := NormalizeStatus(in); got != want {
+			t.Fatalf("%q = %q, want %q", in, got, want)
+		}
+	}
+	if got := NormalizeStatus("No evaluado - 2026-05-01"); got == "evaluated" {
+		t.Fatalf("No evaluado - date = evaluated")
+	}
+}
