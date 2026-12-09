@@ -45,7 +45,7 @@ import { resolveColumns, parseTrackerRow, extractReqNumber, trackerRowIdentity }
 import { getCareerOpsRoot, resolveTrackerPath } from './path-resolver.mjs';
 import { validateFlags } from './lib/cli-flags.mjs';
 import { isMainModule } from './lib/is-main-module.mjs';
-import { LEGAL_SUFFIXES, GENERIC_DESCRIPTORS, CJK_LEGAL_FORMS } from './tracker-utils.mjs';
+import { LEGAL_SUFFIXES, GENERIC_DESCRIPTORS, CJK_LEGAL_FORMS, foldCompanyText, stripNationalAssociation } from './tracker-utils.mjs';
 import { inviteEvidence } from './lib/invite-evidence.mjs';
 import { parseDate } from './lib/parse-date.mjs';
 
@@ -222,7 +222,7 @@ export function stripCjkEdgeForms(rawKey, collected = null) {
 }
 
 function stripEdgeFormsAndCollect(name) {
-  const pre = String(name ?? '')
+  const pre = foldCompanyText(name)
     // NFKC before folding so full-width and half-width spellings of the same
     // name compare equal, matching the shared normalizeTextKey() contract.
     .normalize('NFKC')
@@ -237,8 +237,7 @@ function stripEdgeFormsAndCollect(name) {
     if (pre.startsWith(abbr) || pre.endsWith(abbr)) cjkForms.push(full);
   }
 
-  let key = pre
-    .replace(/\([^)]*\)/g, ' ')
+  let key = stripNationalAssociation(pre.replace(/\([^)]*\)/g, ' '))
     .replace(/&/g, ' and ')
     // Letters and digits of ANY script, not just [a-z0-9]: the Latin-only
     // class DELETED every non-Latin name, so アクメ株式会社 and Яндекс both
@@ -273,12 +272,25 @@ function stripEdgeFormsAndCollect(name) {
         changed = true;
       }
     }
+    // A legal form can expose "N.A." (already punctuation-folded to "n a").
+    const afterNa = key.replace(/(?<=\b(?:bank|trust))\s+(?:n a|na)$/, '');
+    if (afterNa !== key) {
+      key = afterNa;
+      changed = true;
+    }
+    // A CJK edge form can expose a leading "The".
+    const afterThe = key.replace(/^the\s+(?=\S)/, '');
+    if (afterThe !== key) {
+      key = afterThe;
+      changed = true;
+    }
   }
 
   for (const word of GENERIC_DESCRIPTORS) {
     const re = new RegExp(`\\s${word}$`);
     if (re.test(key)) {
-      key = stripCjkEdgeForms(key.replace(re, '').trim(), cjkForms);
+      key = stripCjkEdgeForms(key.replace(re, '').trim(), cjkForms)
+        .replace(/(?<=\b(?:bank|trust))\s+(?:n a|na)$/, '');
       break;
     }
   }
