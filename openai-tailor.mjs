@@ -22,6 +22,7 @@ import { join, dirname, basename } from 'path';
 import { fileURLToPath } from 'url';
 import { getCareerOpsRoot, getProfilePath } from './path-resolver.mjs';
 import { loadYaml } from './lib/yaml-document.mjs';
+import { candidateFileSlug } from './lib/candidate-slug.mjs';
 import { validateLockedSections, sectionKey } from './generate-pdf.mjs';
 import { readLockedSections } from './theme-style.mjs';
 import { redactIfEnabled, restoreIfEnabled } from './utils/privacy-filter.mjs';
@@ -445,8 +446,7 @@ try {
   } catch (err) {
     console.warn(`⚠️   Failed to parse profile.yml: ${err.message}`);
   }
-  candidateName = candidateName
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  candidateName = candidateFileSlug(candidateName);
 
   // Reports identify applications; one employer can have several requisitions
   // with the same title. Re-tailoring one report may replace its own artifact.
